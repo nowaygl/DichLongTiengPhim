@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Dịch và Lồng tiếng Video</title>
   <link rel="icon" type="image/x-icon" href="/static/favicon.ico" />
+  <link rel="manifest" href="/static/manifest.json" />
   <link rel="stylesheet" href="/static/styles.css" />
 </head>
 <body>
@@ -15,7 +16,7 @@
       <div class="brand">
         <img src="/static/logo.png" alt="Logo" class="brand-logo" />
         <span>Dịch và Lồng tiếng Video</span>
-        <span class="version-pill">v2.1</span>
+        <span class="version-pill">v2.2</span>
       </div>
       <button class="btn" id="btnNewProject" title="Tạo dự án mới">📄 Mới</button>
       <button class="btn" id="btnOpenProject" title="Mở dự án đã lưu">📂 Mở dự án</button>
@@ -115,7 +116,7 @@
               <div class="field">
                 <label>Nguồn dịch</label>
                 <select id="translateProvider">
-                  <option value="google_free" selected>Google (Miễn phí)</option>
+                  <option value="google_free" selected>Tự động Miễn phí (Edge + Google)</option>
                   <option value="gemini">Gemini API</option>
                   <option value="openai">OpenAI / Custom API</option>
                 </select>

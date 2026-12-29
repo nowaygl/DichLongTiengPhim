@@ -79,23 +79,12 @@ function showConfirmDialog(msg, title = "Xác nhận") {
 }
 
 async function pickNativeFile(kind, defaultName = "") {
-  // Khi chạy trong cửa sổ ứng dụng Desktop (PyWebView): LUÔN trả về kết quả trực tiếp (kể cả khi bấm Cancel)
-  // Tuyệt đối không rơi sang hộp thoại phụ gây khóa luồng giao diện (Not Responding)!
-  if (window.pywebview && window.pywebview.api && window.pywebview.api.pick_file) {
-    try {
-      const p = await window.pywebview.api.pick_file(kind, defaultName);
-      return p || "";
-    } catch (e) {
-      console.warn("pywebview dialog error", e);
-      return "";
-    }
-  }
   try {
     const res = await apiPost("/api/dialog", { kind, default_name: defaultName });
-    return (res && res.path) ? res.path : "";
+    return { handled: true, path: (res && res.path) ? res.path : "" };
   } catch (e) {
-    console.warn("dialog fallback error", e);
-    return "";
+    console.warn("native dialog error", e);
+    return { handled: false, path: "" };
   }
 }
 
@@ -1611,13 +1600,13 @@ function bindEvents() {
   });
 
   const triggerOpenVideo = async () => {
-    const p = await pickNativeFile("video");
-    if (p) {
-      showToast("Đang nạp video...", 40, p);
-      await apiPost("/api/video/load", { path: p });
+    const r = await pickNativeFile("video");
+    if (r.path) {
+      showToast("Đang nạp video...", 40, r.path);
+      await apiPost("/api/video/load", { path: r.path });
       await reloadState();
       hideToastLater(1200);
-    } else if (!window.pywebview) {
+    } else if (!r.handled) {
       $("fallbackVideoInput").click();
     }
   };
@@ -1637,11 +1626,11 @@ function bindEvents() {
   };
 
   $("btnImportSrt").onclick = async () => {
-    const p = await pickNativeFile("srt");
-    if (p) {
-      await apiPost("/api/srt/import", { path: p });
+    const r = await pickNativeFile("srt");
+    if (r.path) {
+      await apiPost("/api/srt/import", { path: r.path });
       await reloadState();
-    } else if (!window.pywebview) {
+    } else if (!r.handled) {
       $("fallbackSrtInput").click();
     }
   };
@@ -1672,16 +1661,17 @@ function bindEvents() {
 
   $("btnSaveProject").onclick = async () => {
     await apiPost("/api/project/sync", state.project);
-    const p = await pickNativeFile("save_project", `${state.project.name || "project"}.dubproj`);
-    const res = await apiPost("/api/project/save", { path: p || "" });
+    const r = await pickNativeFile("save_project", `${state.project.name || "project"}.dubproj`);
+    if (r.handled && !r.path) return;
+    const res = await apiPost("/api/project/save", { path: r.path || "" });
     showToast("Đã lưu dự án", 100, res.saved);
     hideToastLater(2200);
   };
 
   $("btnOpenProject").onclick = async () => {
-    const p = await pickNativeFile("open_project");
-    if (!p) return;
-    await apiPost("/api/project/load", { path: p });
+    const r = await pickNativeFile("open_project");
+    if (!r.path) return;
+    await apiPost("/api/project/load", { path: r.path });
     delete videoEl.dataset.loadedPath;
     state.undoStack = [];
     await reloadState();
@@ -2031,15 +2021,15 @@ function bindEvents() {
     scheduleSync();
   };
   $("btnPickLogo").onclick = async () => {
-    const p = await pickNativeFile("image");
-    if (p) {
-      state.project.overlays.logo.path = p;
+    const r = await pickNativeFile("image");
+    if (r.path) {
+      state.project.overlays.logo.path = r.path;
       state.project.overlays.logo.enabled = true;
       $("logoEnabled").checked = true;
       await apiPost("/api/project/sync", state.project);
       renderOverlaysOnStage();
       renderTimeline();
-    } else if (!window.pywebview) {
+    } else if (!r.handled) {
       $("fallbackLogoInput").click();
     }
   };
@@ -2166,8 +2156,8 @@ function bindEvents() {
   };
   $("exportCrf").oninput = () => ($("exportCrfVal").textContent = $("exportCrf").value);
   $("btnPickExportPath").onclick = async () => {
-    const p = await pickNativeFile("save_video", `${state.project.name || "Video"}_DichLongTieng.mp4`);
-    if (p) $("exportPathInput").value = p;
+    const r = await pickNativeFile("save_video", `${state.project.name || "Video"}_DichLongTieng.mp4`);
+    if (r.path) $("exportPathInput").value = r.path;
   };
   $("btnStartExport").onclick = async () => {
     try {
@@ -2201,7 +2191,18 @@ function bindEvents() {
   $("btnNoticeCloseX").onclick = () => closeModal("noticeModal");
 }
 
+// ---------------- App Window Heartbeat & Clean Shutdown ----------------
+function startAppHeartbeat() {
+  const sendHb = () => fetch("/api/heartbeat", { method: "POST" }).catch(() => {});
+  sendHb();
+  setInterval(sendHb, 4000);
+  window.addEventListener("pagehide", () => {
+    try { navigator.sendBeacon("/api/client-closed"); } catch (_) {}
+  });
+}
+
 // Init
 setupStaticOverlayDrags();
 bindEvents();
+startAppHeartbeat();
 reloadState();

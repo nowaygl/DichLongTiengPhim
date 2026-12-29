@@ -55,7 +55,7 @@ def get_workspace_root() -> str:
 WEB_DIR = get_resource_path(os.path.join("app", "web"))
 WORKSPACE_ROOT = get_workspace_root()
 
-app = FastAPI(title="Dịch và Lồng tiếng Video", version="2.1.0")
+app = FastAPI(title="Dịch và Lồng tiếng Video", version="2.2.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -144,6 +144,7 @@ def default_project() -> Dict[str, Any]:
 STATE_LOCK = threading.Lock()
 CURRENT_PROJECT: Dict[str, Any] = default_project()
 JOBS: Dict[str, Dict[str, Any]] = {}
+CLIENT_STATE: Dict[str, Any] = {"seen": False, "last_heartbeat": time.time(), "closed_at": 0.0}
 
 
 def get_project_dir(pid: Optional[str] = None) -> str:
@@ -194,7 +195,36 @@ def finish_job(jid: str, result: Any = None, error: str = ""):
 
 
 def _tk_dialog(kind: str, filetypes: List[tuple], default_name: str = "") -> str:
-    """Mở hộp thoại chọn file trên tiến trình PowerShell riêng biệt (không bao giờ treo GUI chính)."""
+    """
+    Mở hộp thoại chọn file Windows bản địa trong tiến trình con ngắn riêng biệt (~0.1s).
+    Ưu tiên tiến trình --dialog (Tkinter isolated), tự dự phòng sang PowerShell STA nếu cần.
+    Tuyệt đối không bao giờ gây treo giao diện!
+    """
+    payload = json.dumps(
+        {"mode": kind, "filetypes": [list(ft) for ft in filetypes], "default_name": default_name or ""},
+        ensure_ascii=False,
+    )
+    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+
+    try:
+        if getattr(sys, "frozen", False):
+            cmd = [sys.executable, "--dialog", payload]
+        else:
+            main_py = os.path.abspath(os.path.join(os.path.dirname(__file__), "main.py"))
+            cmd = [sys.executable, main_py, "--dialog", payload]
+        res = subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            creationflags=flags,
+            timeout=180,
+        )
+        if res.returncode == 0:
+            return (res.stdout or b"").decode("utf-8", errors="ignore").strip()
+    except Exception:
+        pass
+
+    # Dự phòng PowerShell WinForms STA trên Windows
     if os.name != "nt":
         return ""
     try:
@@ -227,8 +257,8 @@ def _tk_dialog(kind: str, filetypes: List[tuple], default_name: str = "") -> str
             text=True,
             encoding="utf-8",
             errors="ignore",
-            creationflags=subprocess.CREATE_NO_WINDOW,
-            timeout=120,
+            creationflags=flags,
+            timeout=180,
         )
         return (res.stdout or "").strip()
     except Exception:
@@ -237,6 +267,9 @@ def _tk_dialog(kind: str, filetypes: List[tuple], default_name: str = "") -> str
 
 @app.get("/", response_class=HTMLResponse)
 def serve_index():
+    CLIENT_STATE["seen"] = True
+    CLIENT_STATE["last_heartbeat"] = time.time()
+    CLIENT_STATE["closed_at"] = 0.0
     idx_file = os.path.join(WEB_DIR, "index.html")
     if not os.path.isfile(idx_file):
         return HTMLResponse("<h1>Lỗi: Không tìm thấy file giao diện index.html</h1>", status_code=500)
@@ -250,7 +283,21 @@ if os.path.isdir(WEB_DIR):
 
 @app.get("/api/health")
 def api_health():
-    return {"ok": True, "version": "2.1.0"}
+    return {"ok": True, "version": "2.2.0"}
+
+
+@app.post("/api/heartbeat")
+def api_heartbeat():
+    CLIENT_STATE["seen"] = True
+    CLIENT_STATE["last_heartbeat"] = time.time()
+    CLIENT_STATE["closed_at"] = 0.0
+    return {"ok": True}
+
+
+@app.post("/api/client-closed")
+def api_client_closed():
+    CLIENT_STATE["closed_at"] = time.time()
+    return {"ok": True}
 
 
 @app.get("/api/state")
