@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dịch và Lồng tiếng Video</title>
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+<div class="app-shell">
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <img src="/static/logo.png" alt="Logo" class="brand-logo" />
+        <span>Dịch và Lồng tiếng Video</span>
+        <span class="version-pill">v2.0</span>
+      </div>
+      <button class="btn" id="btnNewProject" title="Tạo dự án mới">📄 Mới</button>
+      <button class="btn" id="btnOpenProject" title="Mở dự án đã lưu">📂 Mở dự án</button>
+      <button class="btn" id="btnSaveProject" title="Lưu dự án">💾 Lưu</button>
+      <button class="btn btn-outline-gold" id="btnAddVideo">＋ Thêm video</button>
+      <button class="btn" id="btnImportSrt">📥 Nhập SRT</button>
+      <button class="btn" id="btnExportSrt">📤 Xuất SRT</button>
+      <!-- Fallback hidden file inputs -->
+      <input type="file" id="fallbackVideoInput" accept="video/*" style="display:none" />
+      <input type="file" id="fallbackSrtInput" accept=".srt,.txt" style="display:none" />
+      <input type="file" id="fallbackLogoInput" accept="image/png,image/jpeg,image/webp" style="display:none" />
+    </div>
+
+    <div class="topbar-center">
+      <div class="stats-strip">
+        <div class="stat-item">Thời lượng: <strong id="statDuration">00:00</strong></div>
+        <div class="stat-item">Tổng câu: <strong id="statTotal">0</strong></div>
+        <div class="stat-item ok">Đã dịch: <strong id="statTranslated">0</strong></div>
+        <div class="stat-item warn">Lồng tiếng: <strong id="statDubbed">0</strong></div>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <button class="btn btn-gold" id="btnOpenExportModal">🚀 Xuất Video</button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="workspace">
+    <!-- LEFT WORKFLOW PANEL -->
+    <aside class="left-panel">
+      <div class="left-scroll">
+        <!-- BƯỚC 1: LỜI THOẠI -->
+        <div class="step-card" id="step1Card">
+          <div class="step-header" onclick="toggleStep('step1Card')">
+            <div class="step-title"><span class="step-badge">1</span> Lời thoại (Tách Sub AI)</div>
+            <span class="step-meta" id="step1Meta">0 câu</span>
+          </div>
+          <div class="step-body">
+            <div class="row-2">
+              <div class="field">
+                <label>Mô hình Whisper</label>
+                <select id="asrModel">
+                  <option value="tiny">Tiny (Siêu nhanh)</option>
+                  <option value="base">Base (Nhanh)</option>
+                  <option value="small" selected>Small (Cân bằng)</option>
+                  <option value="medium">Medium (Chuẩn cao)</option>
+                  <option value="large-v3">Large-v3 (Tốt nhất)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Ngôn ngữ gốc</label>
+                <select id="asrLang">
+                  <option value="auto" selected>Tự động nhận diện</option>
+                  <option value="zh">Tiếng Trung (zh)</option>
+                  <option value="en">Tiếng Anh (en)</option>
+                  <option value="ja">Tiếng Nhật (ja)</option>
+                  <option value="ko">Tiếng Hàn (ko)</option>
+                  <option value="vi">Tiếng Việt (vi)</option>
+                </select>
+              </div>
+            </div>
+            <label class="check-row">
+              <input type="checkbox" id="asrVad" checked />
+              Lọc khoảng lặng VAD (cắt câu chuẩn hơn)
+            </label>
+            <button class="btn btn-blue btn-block" id="btnRunAsr">🎙 Tách lời thoại từ Video</button>
+          </div>
+        </div>
+
+        <!-- BƯỚC 2: DỊCH THUẬT -->
+        <div class="step-card" id="step2Card">
+          <div class="step-header" onclick="toggleStep('step2Card')">
+            <div class="step-title"><span class="step-badge">2</span> Dịch phụ đề</div>
+            <span class="step-meta" id="step2Meta">0/0</span>
+          </div>
+          <div class="step-body">
+            <div class="row-2">
+              <div class="field">
+                <label>Dịch sang</label>
+                <select id="targetLang">
+                  <option value="vi" selected>Tiếng Việt</option>
+                  <option value="en">Tiếng Anh</option>
+                  <option value="zh-CN">Tiếng Trung</option>
+                  <option value="ja">Tiếng Nhật</option>
+                  <option value="ko">Tiếng Hàn</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Nguồn dịch</label>
+                <select id="translateProvider">
+                  <option value="google_free" selected>Google (Miễn phí)</option>
+                  <option value="gemini">Gemini API</option>
+                  <option value="openai">OpenAI / Custom API</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="apiConfigBox" style="display:none; flex-direction:column; gap:7px;">
+              <div class="field">
+                <label>API Key</label>
+                <input type="password" id="apiKeyInput" placeholder="Dán API Key vào đây..." />
+              </div>
+              <div class="field">
+                <label>Tên Model</label>
+                <input type="text" id="apiModelInput" value="gemini-3.5-flash-lite" />
+              </div>
+              <div class="field" id="apiBaseUrlField" style="display:none;">
+                <label>Base URL (OpenAI compatible)</label>
+                <input type="text" id="apiBaseUrlInput" value="https://api.openai.com/v1" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label>Phong cách dịch</label>
+              <select id="translateStyle">
+                <option value="default">Mặc định (Tự nhiên, chuẩn lồng tiếng)</option>
+                <option value="xianxia">Tiên hiệp / Cổ trang / Kiếm hiệp</option>
+                <option value="review">Review phim / Tóm tắt truyện</option>
+                <option value="casual">Đời thường / Hài hước</option>
+                <option value="anime">Anime / Hoạt hình</option>
+                <option value="documentary">Tin tức / Tài liệu</option>
+              </select>
+            </div>
+
+            <label class="check-row">
+              <input type="checkbox" id="onlyMissingTranslate" checked />
+              Chỉ dịch câu còn thiếu
+            </label>
+
+            <button class="btn btn-gold btn-block" id="btnAutoTranslate">🌐 Dịch tự động ngay</button>
+            <button class="btn btn-block" id="btnOpenManualAi">📋 Dịch thủ công (Copy / Dán AI)...</button>
+          </div>
+        </div>
+
+        <!-- BƯỚC 3: LỒNG TIẾNG -->
+        <div class="step-card" id="step3Card">
+          <div class="step-header" onclick="toggleStep('step3Card')">
+            <div class="step-title"><span class="step-badge">3</span> Lồng tiếng (AI TTS)</div>
+            <span class="step-meta" id="step3Meta">0/0</span>
+          </div>
+          <div class="step-body">
+            <div class="field">
+              <label>Chọn giọng đọc (Miễn phí Neural)</label>
+              <select id="ttsVoice"></select>
+            </div>
+            <div class="field">
+              <label>Tốc độ đọc nền <span class="val" id="ttsRateVal">0%</span></label>
+              <input type="range" id="ttsRate" min="-40" max="80" value="0" />
+            </div>
+            <div class="field">
+              <label>Cao độ giọng <span class="val" id="ttsPitchVal">0Hz</span></label>
+              <input type="range" id="ttsPitch" min="-25" max="25" value="0" />
+            </div>
+            <label class="check-row">
+              <input type="checkbox" id="autoFitAudio" checked />
+              Tự chỉnh tốc độ khớp thời gian thực từng câu sub
+            </label>
+            <div class="field">
+              <label>Giới hạn tốc độ nén tối đa</label>
+              <select id="maxAudioSpeed">
+                <option value="1.6">1.6x (Rất tự nhiên)</option>
+                <option value="2.0">2.0x (Nhanh, rõ chữ)</option>
+                <option value="2.5" selected>2.5x (Khuyên dùng - Khớp mọi câu)</option>
+                <option value="3.0">3.0x (Ép tối đa cho sub rất nhanh)</option>
+              </select>
+            </div>
+            <label class="check-row">
+              <input type="checkbox" id="onlyMissingTts" checked />
+              Chỉ tạo giọng cho câu còn thiếu
+            </label>
+            <button class="btn btn-green btn-block" id="btnRunTts">🔊 Tạo giọng lồng tiếng cả phim</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- AUTO 3-STEP PIPELINE FOOTER -->
+      <div class="left-footer">
+        <span style="font-size:12px; color:var(--text-muted); font-weight:600;">⚡ Quy trình tự động</span>
+        <button class="btn btn-outline-gold" id="btnRun3Steps">▶ Chạy 3 bước</button>
+      </div>
+    </aside>
+
+    <!-- CENTER VIDEO PLAYER STAGE -->
+    <main class="center-stage">
+      <div class="viewport-wrap" id="viewportWrap">
+        <div class="empty-video-drop" id="emptyDropZone">
+          <div style="font-size:38px;">🎬</div>
+          <h3>Chưa có video nào trong dự án</h3>
+          <p>Bấm vào đây hoặc nút <strong>+ Thêm video</strong> ở trên để mở file video từ máy tính (.mp4, .mkv, .mov, .avi...)</p>
+        </div>
+
+        <div class="video-stage" id="videoStage">
+          <video id="videoPlayer" playsinline></video>
+          <div class="overlay-layer" id="overlayLayer">
+            <!-- Dải che phụ đề gốc -->
+            <div class="ov-sub-mask" id="ovSubMask" style="display:none;"></div>
+            <!-- Vùng chứa các vùng che phụ -->
+            <div id="ovCustomMasksContainer"></div>
+            <!-- Logo PNG -->
+            <div class="ov-logo-box" id="ovLogoBox" style="display:none;">
+              <img id="ovLogoImg" src="" alt="Logo" />
+              <div class="ov-resize-handle" data-resize="logo"></div>
+            </div>
+            <!-- Watermark chữ -->
+            <div class="ov-watermark" id="ovWatermark" style="display:none;"></div>
+            <!-- Phụ đề hiển thị trực tiếp -->
+            <div class="ov-subtitle-live" id="ovSubtitleLive"><span></span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="player-bar">
+        <div class="player-controls">
+          <button class="btn btn-sm" id="btnBack5s" title="Lùi 5 giây">⏪ -5s</button>
+          <button class="btn btn-sm btn-gold" id="btnPlayPause" style="min-width:74px;">▶ Phát</button>
+          <button class="btn btn-sm" id="btnFwd5s" title="Tua tới 5 giây">+5s ⏩</button>
+          <span class="timecode" id="timecodeDisplay">00:00.00 / 00:00.00</span>
+        </div>
+        <div class="player-controls">
+          <span style="font-size:11.5px; color:var(--text-muted);" id="videoResBadge">Chưa nạp video</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT INSPECTOR PANEL -->
+    <aside class="right-panel">
+      <div class="tab-bar">
+        <button class="tab-btn active" data-tab="tabSubs">Phụ đề</button>
+        <button class="tab-btn" data-tab="tabOverlays">Lớp che</button>
+        <button class="tab-btn" data-tab="tabStyle">Kiểu chữ</button>
+        <button class="tab-btn" data-tab="tabInfo">Thuộc tính</button>
+      </div>
+
+      <!-- TAB 1: PHỤ ĐỀ -->
+      <div class="tab-pane active" id="tabSubs">
+        <div class="sub-toolbar">
+          <input type="text" id="subSearch" placeholder="🔍 Tìm trong phụ đề gốc hoặc bản dịch..." />
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div class="pill-group" id="subViewMode">
+              <button class="pill active" data-val="both">Cả hai</button>
+              <button class="pill" data-val="translated">Dịch</button>
+              <button class="pill" data-val="original">Gốc</button>
+            </div>
+            <label class="check-row" style="font-size:11px;">
+              <input type="checkbox" id="autoScrollSub" checked /> Cuộn theo phát
+            </label>
+          </div>
+          <div class="pill-group" id="subFilterMode">
+            <button class="pill active" data-val="all">Tất cả</button>
+            <button class="pill" data-val="untranslated">Chưa dịch</button>
+            <button class="pill" data-val="no_audio">Thiếu audio</button>
+          </div>
+        </div>
+        <div class="sub-list" id="subList">
+          <div style="text-align:center; color:var(--text-muted); padding:32px 12px;">
+            Chưa có phụ đề. Hãy bấm <strong>Tách lời thoại từ Video</strong> hoặc <strong>Nhập SRT</strong>.
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: LỚP CHE & LOGO (HANAVI + KEYCUT STYLE) -->
+      <div class="tab-pane" id="tabOverlays">
+        <div class="pane-scroll">
+          <!-- Dải che phụ đề gốc -->
+          <div class="inspector-card">
+            <h4>Dải che phụ đề gốc</h4>
+            <p style="font-size:11.5px; color:var(--text-muted); line-height:1.4;">
+              Che chữ cứng có sẵn trong phim để phụ đề Việt không bị đè lên nhau.
+            </p>
+            <div class="seg-control" id="subMaskModeCtrl">
+              <button class="seg-btn" data-mode="off">Tắt</button>
+              <button class="seg-btn active" data-mode="blur">Làm mờ</button>
+              <button class="seg-btn" data-mode="black">Nền đen</button>
+            </div>
+            <div class="field">
+              <label>Độ đậm / Độ mờ <span class="val" id="subMaskStrengthVal">80%</span></label>
+              <input type="range" id="subMaskStrength" min="15" max="100" value="80" />
+            </div>
+            <div class="field">
+              <label>Vị trí từ trên <span class="val" id="subMaskYVal">85%</span></label>
+              <input type="range" id="subMaskY" min="0" max="95" value="85" />
+            </div>
+            <div class="field">
+              <label>Chiều cao dải che <span class="val" id="subMaskHVal">10%</span></label>
+              <input type="range" id="subMaskH" min="3" max="35" value="10" />
+            </div>
+          </div>
+
+          <!-- Logo ảnh PNG -->
+          <div class="inspector-card">
+            <h4>Logo / Đè ảnh PNG</h4>
+            <label class="check-row">
+              <input type="checkbox" id="logoEnabled" /> Hiển thị Logo lên video
+            </label>
+            <button class="btn btn-sm btn-block" id="btnPickLogo">🖼 Chọn ảnh Logo (PNG/JPG)</button>
+            <div class="field">
+              <label>Kích thước Logo <span class="val" id="logoSizeVal">12%</span></label>
+              <input type="range" id="logoSize" min="3" max="45" value="12" />
+            </div>
+            <div class="field">
+              <label>Độ rõ (Opacity) <span class="val" id="logoOpacityVal">100%</span></label>
+              <input type="range" id="logoOpacity" min="10" max="100" value="100" />
+            </div>
+          </div>
+
+          <!-- Vùng che phụ -->
+          <div class="inspector-card">
+            <h4>
+              <span>Vùng che bổ sung</span>
+              <button class="btn btn-sm btn-blue" id="btnAddMask">+ Thêm vùng che</button>
+            </h4>
+            <p style="font-size:11.5px; color:var(--text-muted);">
+              Che logo kênh góc, chữ cứng... Kéo trực tiếp khung đỏ trên video để đặt vị trí & đổi cỡ.
+            </p>
+            <div id="customMaskList" style="display:flex; flex-direction:column; gap:6px;"></div>
+          </div>
+
+          <!-- Chữ chèn thêm / Watermark -->
+          <div class="inspector-card">
+            <h4>Chữ chèn thêm (Watermark)</h4>
+            <label class="check-row">
+              <input type="checkbox" id="wmEnabled" /> Hiển thị chữ lên suốt phim
+            </label>
+            <input type="text" id="wmText" placeholder="VD: Kênh Phim Hay - Dịch và Lồng tiếng" />
+            <div class="row-2">
+              <div class="field">
+                <label>Cỡ chữ</label>
+                <input type="number" id="wmSize" value="28" min="12" max="120" />
+              </div>
+              <div class="field">
+                <label>Màu chữ</label>
+                <input type="color" id="wmColor" value="#ffffff" style="height:31px; padding:2px;" />
+              </div>
+            </div>
+            <div class="field">
+              <label>Độ mờ chữ <span class="val" id="wmOpacityVal">70%</span></label>
+              <input type="range" id="wmOpacity" min="10" max="100" value="70" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: KIỂU CHỮ PHỤ ĐỀ -->
+      <div class="tab-pane" id="tabStyle">
+        <div class="pane-scroll">
+          <div class="inspector-card">
+            <h4>Cấu hình Phụ đề Việt khi xuất</h4>
+            <label class="check-row">
+              <input type="checkbox" id="subStyleEnabled" checked /> Đốt phụ đề cứng vào video (Hardsub)
+            </label>
+            <div class="field">
+              <label>Font chữ</label>
+              <select id="subFont">
+                <option value="Arial">Arial (Rõ nét, chuẩn nhất)</option>
+                <option value="Tahoma">Tahoma</option>
+                <option value="Segoe UI">Segoe UI</option>
+                <option value="Times New Roman">Times New Roman</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Cỡ chữ (px theo độ phân giải gốc) <span class="val" id="subFontSizeVal">44px</span></label>
+              <input type="range" id="subFontSize" min="18" max="96" value="44" />
+            </div>
+            <div class="row-2">
+              <div class="field">
+                <label>Màu chữ</label>
+                <input type="color" id="subColor" value="#ffffff" style="height:31px; padding:2px;" />
+              </div>
+              <div class="field">
+                <label>Màu viền</label>
+                <input type="color" id="subOutlineColor" value="#000000" style="height:31px; padding:2px;" />
+              </div>
+            </div>
+            <div class="field">
+              <label>Độ dày viền <span class="val" id="subOutlineWVal">2.5</span></label>
+              <input type="range" id="subOutlineW" min="0" max="6" step="0.5" value="2.5" />
+            </div>
+            <div class="field">
+              <label>Khoảng cách từ mép dưới <span class="val" id="subMarginBVal">5.5%</span></label>
+              <input type="range" id="subMarginB" min="1" max="35" step="0.5" value="5.5" />
+            </div>
+            <label class="check-row">
+              <input type="checkbox" id="subBold" checked /> Chữ in đậm
+            </label>
+            <label class="check-row">
+              <input type="checkbox" id="subBgBox" /> Thêm khung nền đen mờ sau chữ
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: THUỘC TÍNH -->
+      <div class="tab-pane" id="tabInfo">
+        <div class="pane-scroll">
+          <div class="inspector-card">
+            <h4>Thông tin Video nguồn</h4>
+            <div id="videoInfoDetails" style="font-size:12px; color:var(--text-muted); line-height:1.7;">
+              Chưa có video nào được nạp.
+            </div>
+          </div>
+          <div class="inspector-card">
+            <h4>Thư mục làm việc</h4>
+            <div id="workspacePathInfo" style="font-size:11.5px; color:#93c5fd; word-break:break-all;"></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- BOTTOM MULTI-TRACK TIMELINE -->
+  <section class="timeline-dock">
+    <div class="timeline-toolbar">
+      <div class="tl-group">
+        <button class="btn btn-sm" id="btnAddSubLine" title="Thêm 1 câu thoại mới tại vạch đỏ">＋ Thêm</button>
+        <button class="btn btn-sm" id="btnSplitSub" title="Tách đôi câu thoại ngay tại vạch đỏ (Phím S)">✂ Tách câu</button>
+        <button class="btn btn-sm" id="btnMergeSub" title="Gộp câu đang chọn với câu kế tiếp (Phím M)">🔗 Gộp câu</button>
+        <button class="btn btn-sm btn-danger" id="btnDeleteSelected" title="Xoá câu thoại đang chọn hoặc bật/tắt cắt đoạn video (Phím Del)">🗑 Xoá</button>
+        <span class="tl-divider"></span>
+        <button class="btn btn-sm" id="btnSplitVideo" title="Cắt đôi rãnh hình nguồn tại vạch đỏ để bỏ đoạn thừa">🎬 Cắt hình</button>
+        <button class="btn btn-sm" id="btnToggleVideoCut" title="Đánh dấu bỏ / giữ lại đoạn hình đang chọn">🚫 Bỏ/Giữ đoạn</button>
+        <span class="tl-divider"></span>
+        <button class="btn btn-sm btn-green" id="btnDubSelected" title="Tạo lại giọng đọc khớp thời gian cho câu đang chọn">🔊 Đọc câu</button>
+        <button class="btn btn-sm btn-outline-gold" id="btnDubMissingQuick" title="Tự động vét lồng tiếng cho tất cả câu còn thiếu">⚡ Bù câu thiếu</button>
+        <button class="btn btn-sm" id="btnUndoTimeline" title="Hoàn tác thao tác cắt ghép vừa làm (Ctrl+Z)">↩</button>
+        <span class="tl-sel-badge" id="tlSelectedInfo" title="Kéo cạnh trái/phải để co giãn, kéo thân để di chuyển, bấm đúp để sửa chữ">Chưa chọn câu</span>
+      </div>
+      <div class="tl-group">
+        <select id="audioMixMode" style="width:175px; padding:3px 6px; font-size:11.5px;">
+          <option value="keep_orig" selected>Giữ âm gốc (nhỏ) + Đọc</option>
+          <option value="karaoke_bgm">Bỏ thoại gốc, giữ nhạc</option>
+          <option value="mute_orig">Tắt hẳn âm gốc</option>
+          <option value="orig_only">Chỉ nghe âm gốc</option>
+        </select>
+        <div class="vol-inline">
+          <span>Gốc:</span>
+          <input type="range" id="origVolume" min="0" max="150" value="25" />
+          <span id="origVolVal">25%</span>
+        </div>
+        <div class="vol-inline">
+          <span>Đọc:</span>
+          <input type="range" id="dubVolume" min="0" max="200" value="115" />
+          <span id="dubVolVal">115%</span>
+        </div>
+        <span class="tl-divider"></span>
+        <button class="btn btn-sm" id="btnZoomOut">－</button>
+        <span id="zoomLabel" style="font-size:11px; color:var(--text-muted); min-width:34px; text-align:center;">100%</span>
+        <button class="btn btn-sm" id="btnZoomIn">＋</button>
+        <button class="btn btn-sm" id="btnZoomFit" title="Thu gọn vừa khít khung">Vừa</button>
+      </div>
+    </div>
+
+    <div class="timeline-body">
+      <div class="track-headers">
+        <div class="th-ruler">Thời gian</div>
+        <div class="th-row"><span class="dot" style="background:var(--track-sub)"></span> Phụ đề</div>
+        <div class="th-row"><span class="dot" style="background:var(--track-text)"></span> Chữ / Logo</div>
+        <div class="th-row"><span class="dot" style="background:var(--track-mask)"></span> Lớp che</div>
+        <div class="th-row"><span class="dot" style="background:var(--track-tts)"></span> Giọng đọc</div>
+        <div class="th-row"><span class="dot" style="background:var(--track-vid)"></span> Hình nguồn</div>
+      </div>
+
+      <div class="timeline-lanes-scroll" id="timelineScroll">
+        <div class="timeline-canvas" id="timelineCanvas">
+          <div class="tl-ruler" id="tlRuler"></div>
+          <div class="tl-lane" id="laneSub"></div>
+          <div class="tl-lane" id="laneText"></div>
+          <div class="tl-lane" id="laneMask"></div>
+          <div class="tl-lane" id="laneTts"></div>
+          <div class="tl-lane" id="laneVid"></div>
+          <div class="playhead" id="playhead" style="left:0px;"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- MODAL 1: DỊCH THỦ CÔNG QUA WEB CHAT AI (COPY / DÁN) -->
+<div class="modal-backdrop" id="manualAiModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div>
+        <h3>📋 Dịch thủ công qua Web Chat AI (Copy / Dán)</h3>
+        <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;" id="manualProgressText">
+          Dùng trực tiếp Gemini Web / ChatGPT / Claude miễn phí mà không tốn tiền API Key!
+        </div>
+      </div>
+      <button class="btn btn-sm" onclick="closeModal('manualAiModal')">Đóng ✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="row-2" style="grid-template-columns: 1fr 1fr 1.6fr;">
+        <div class="field">
+          <label>Ngưỡng ký tự tối đa / lô (0 = không giới hạn)</label>
+          <input type="number" id="manualMaxChars" value="45000" />
+        </div>
+        <div class="field">
+          <label>Số câu tối đa / lô (0 = không giới hạn)</label>
+          <input type="number" id="manualMaxLines" value="500" />
+        </div>
+        <div class="field">
+          <label>Ghi chú phim / Thuật ngữ (tùy chọn)</label>
+          <input type="text" id="manualNotes" placeholder="VD: NV chính tên Trần Bình An, xưng ta - ngươi..." />
+        </div>
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+        <div style="display:flex; align-items:center; gap:16px;">
+          <select id="manualScope" style="width:210px;">
+            <option value="all_keep_approved">Tất cả câu (giữ câu đã duyệt)</option>
+            <option value="untranslated_only">Chỉ câu chưa dịch</option>
+          </select>
+          <label class="check-row">
+            <input type="checkbox" id="manualCompact" checked />
+            Prompt rút gọn từ Lô 2 (khi chat tiếp cùng hội thoại AI)
+          </label>
+        </div>
+        <button class="btn btn-sm btn-blue" id="btnRecalcBatches">🔄 Chia lại lô</button>
+      </div>
+
+      <div class="batch-pills" id="batchPills"></div>
+
+      <div class="batch-grid">
+        <!-- Bước 1 -->
+        <div class="inspector-card" style="justify-content:space-between;">
+          <div style="display:flex; flex-direction:column; gap:8px;">
+            <h4>Bước 1 · Copy gửi sang Gemini / ChatGPT / Claude</h4>
+            <div id="batchMetaInfo" style="font-size:11.5px; color:var(--text-muted);"></div>
+            <button class="btn btn-gold btn-block" id="btnCopyPrompt">📋 Copy Prompt + Sub Lô 1</button>
+            <details>
+              <summary style="cursor:pointer; font-size:11.5px; color:#93c5fd;">Xem trước nội dung Prompt sẽ copy</summary>
+              <textarea id="promptPreviewArea" rows="7" readonly style="margin-top:6px; font-family:Consolas,monospace; font-size:11px;"></textarea>
+            </details>
+          </div>
+        </div>
+
+        <!-- Bước 2 -->
+        <div class="inspector-card">
+          <h4>
+            <span>Bước 2 · Dán kết quả AI trả về</span>
+            <span style="display:flex; gap:6px;">
+              <button class="btn btn-sm" id="btnPasteClipboard">📥 Dán từ Clipboard</button>
+              <button class="btn btn-sm" id="btnClearPaste">Xoá ô dán</button>
+            </span>
+          </h4>
+          <textarea id="manualPasteInput" rows="6" placeholder="#1 [00:00:02.00-00:00:04.50] | Bố mẹ, con về rồi đây!&#10;#2 [00:00:11.50-00:00:13.50] | Chuyện gì xảy ra thế này?" style="font-family:Consolas,monospace; font-size:11.5px;"></textarea>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="font-size:12px;">Khớp: <strong id="manualMatchCount" style="color:var(--accent-green);">0/0 câu</strong> (giữ nguyên 100% mốc thời gian gốc)</span>
+            <div class="pill-group" id="manualCompareFilter">
+              <button class="pill active" data-val="all">Tất cả</button>
+              <button class="pill" data-val="missing">Chỉ xem lỗi/thiếu</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bảng đối chiếu -->
+      <div class="compare-table-wrap">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th style="width:155px;">Câu & Mốc</th>
+              <th style="width:40%;">Sub gốc</th>
+              <th>Bản dịch nạp vào</th>
+            </tr>
+          </thead>
+          <tbody id="manualCompareBody"></tbody>
+        </table>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button class="btn" onclick="closeModal('manualAiModal')">Đóng</button>
+        <button class="btn btn-gold" id="btnApplyBatch">✔ Áp dụng & sang Lô tiếp theo</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 2: XUẤT VIDEO -->
+<div class="modal-backdrop" id="exportModal">
+  <div class="modal-box small">
+    <div class="modal-head">
+      <h3>🚀 Xuất Video Thành Phẩm (.MP4)</h3>
+      <button class="btn btn-sm" onclick="closeModal('exportModal')">Đóng ✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>Nơi lưu file xuất ra (để trống sẽ tự lưu vào thư mục Exports)</label>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="exportPathInput" placeholder="Mặc định: DichVaLongTieng_Workspace/Exports/..." />
+          <button class="btn" id="btnPickExportPath">Chọn...</button>
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Bộ mã hoá (Encoder)</label>
+          <select id="exportEncoder">
+            <option value="libx264" selected>CPU (x264 - Ổn định mọi máy)</option>
+            <option value="h264_nvenc">GPU NVIDIA (NVENC - Siêu nhanh)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Tốc độ nén (Preset)</label>
+          <select id="exportPreset">
+            <option value="ultrafast">Siêu nhanh (File nặng hơn)</option>
+            <option value="fast" selected>Nhanh (Khuyên dùng)</option>
+            <option value="medium">Cân bằng (Nét hơn)</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Chất lượng hình ảnh CRF (Nhỏ = nét hơn) <span class="val" id="exportCrfVal">21</span></label>
+        <input type="range" id="exportCrf" min="16" max="28" value="21" />
+      </div>
+      <label class="check-row">
+        <input type="checkbox" id="exportBurnSubs" checked />
+        Đốt phụ đề Việt vào khung hình (Hardsub)
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="exportAutoFit" checked />
+        Tự động cân chỉnh tốc độ giọng đọc không bị chồng câu
+      </label>
+      <div id="exportResultBox" style="display:none; background:#0e1c16; border:1px solid #10b981; padding:10px; border-radius:8px; font-size:12px;">
+        <div style="color:#34d399; font-weight:700; margin-bottom:6px;">✔ Xuất video hoàn tất!</div>
+        <div id="exportResultPath" style="word-break:break-all; color:#d1fae5; margin-bottom:8px;"></div>
+        <button class="btn btn-sm btn-green" id="btnOpenExportFolder">📁 Mở thư mục chứa video</button>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+        <button class="btn" onclick="closeModal('exportModal')">Huỷ</button>
+        <button class="btn btn-gold" id="btnStartExport">🚀 Bắt đầu Xuất Video</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LIVE PROGRESS TOAST -->
+<div class="job-toast" id="jobToast">
+  <div class="job-toast-head">
+    <span id="jobTitle">Đang xử lý...</span>
+    <span id="jobPct">0%</span>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="jobFill"></div></div>
+  <div class="job-msg" id="jobMsg">Khởi tạo tác vụ...</div>
+</div>
+
+<!-- MODAL 3: SỬA NHANH CÂU THOẠI TRÊN TIMELINE -->
+<div class="modal-backdrop" id="clipEditModal">
+  <div class="modal-box small">
+    <div class="modal-head">
+      <h3 id="clipEditTitle">✏️ Sửa nhanh câu thoại</h3>
+      <button class="btn btn-sm" onclick="closeModal('clipEditModal')">Đóng ✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="row-2">
+        <div class="field">
+          <label>Bắt đầu (giây)</label>
+          <input type="number" id="clipEditStart" step="0.05" min="0" />
+        </div>
+        <div class="field">
+          <label>Kết thúc (giây)</label>
+          <input type="number" id="clipEditEnd" step="0.05" min="0.1" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Phụ đề gốc</label>
+        <textarea id="clipEditOrig" rows="2"></textarea>
+      </div>
+      <div class="field">
+        <label>Bản dịch (sẽ hiển thị & đọc lồng tiếng)</label>
+        <textarea id="clipEditTrans" rows="3"></textarea>
+      </div>
+      <div style="display:flex; justify-content:space-between; gap:8px; margin-top:4px;">
+        <button class="btn btn-danger" id="btnClipEditDelete">🗑 Xoá câu này</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" id="btnClipEditSave">💾 Lưu</button>
+          <button class="btn btn-green" id="btnClipEditSaveAndDub">🔊 Lưu & Tạo giọng ngay</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="tl-drag-tooltip" id="tlDragTooltip"></div>
+
+<!-- MODAL 4: THÔNG BÁO (KHÔNG GÂY TREO WEBVIEW) -->
+<div class="modal-backdrop" id="noticeModal" style="z-index:2500;">
+  <div class="modal-box small">
+    <div class="modal-head">
+      <h3 id="noticeTitle">Thông báo</h3>
+      <button class="btn btn-sm" id="btnNoticeCloseX">Đóng ✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="notice-msg" id="noticeBody"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn btn-gold" id="btnNoticeOk">Đã hiểu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 5: XÁC NHẬN (KHÔNG GÂY TREO WEBVIEW) -->
+<div class="modal-backdrop" id="confirmModal" style="z-index:2600;">
+  <div class="modal-box small">
+    <div class="modal-head">
+      <h3 id="confirmTitle">Xác nhận</h3>
+      <button class="btn btn-sm" id="btnConfirmCancelX">Đóng ✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="notice-msg" id="confirmBody"></div>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn" id="btnConfirmCancel">Huỷ</button>
+        <button class="btn btn-gold" id="btnConfirmOk">Đồng ý</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

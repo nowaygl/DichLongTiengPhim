@@ -1,0 +1,26 @@
+=====================================================================
+       DICH VA LONG TIENG VIDEO v2.0 - HUONG DAN DAY LEN GITHUB
+=====================================================================
+
+DA NANG CAP & KHAC PHUC TRONG BAN v2.0:
+1. Sua triet de loi 'Library cublas64_12.dll is not found or cannot be loaded':
+   Tu kiem tra DLL CUDA 12 truoc khi chay, tu dong chuyen sang CPU (int8)
+   an toan 100% tren moi may tinh khong can cai CUDA Toolkit.
+2. Sua triet de loi treo giao dien '(Not Responding)':
+   - Bo hoan toan Tkinter trong luong nen FastAPI.
+   - Khong bi khoa hop thoai khi bam Huy chon file trong PyWebView.
+   - Thay toan bo alert()/confirm() bang bang thong bao HTML khong chan luong.
+   - Gioi han so luong CPU cua Whisper & ha uu tien luong nen de giao dien luon muot.
+3. Doi ten thanh 'Dich va Long tieng Video' + gan Logo & Icon .ico moi.
+4. Bo sung giong doc mau tu video: 'Nam Bac Vui Ve (Giong mau Video - Ke chuyen nhanh)'
+   cung kho giong Review Phim, Ke Chuyen Am Ap, TikTok Nang Dong.
+
+CACH DAY LEN GITHUB DE DONG GOI FILE .EXE TU DONG:
+1. Giai nen file ZIP nay, mo vao ben trong thu muc 'Dich_Va_Long_Tieng_Video'.
+2. Tao 1 kho (Repository) moi tren GitHub (hoac xoa sach file cu trong kho cu).
+3. Chon tat ca file/thu muc ben trong (app, assets, DichVaLongTiengVideo.spec,
+   DichVaLongTiengVideo.iss, requirements.txt...) keo tha len GitHub -> Commit.
+4. Neu GitHub bo qua thu muc an '.github', bam dau '+' -> 'Create new file'
+   dat ten: .github/workflows/build-windows-exe.yml
+   va dan noi dung file 'build-windows-exe.yml' nam trong thu muc .github/workflows/.
+5. Vao tab Actions doi tich xanh (6-8 phut) -> tai 'DichVaLongTiengVideo-Setup-Windows-x64'.
