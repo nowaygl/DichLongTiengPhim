@@ -15,7 +15,7 @@
       <div class="brand">
         <img src="/static/logo.png" alt="Logo" class="brand-logo" />
         <span>Dịch và Lồng tiếng Video</span>
-        <span class="version-pill">v2.0</span>
+        <span class="version-pill">v2.1</span>
       </div>
       <button class="btn" id="btnNewProject" title="Tạo dự án mới">📄 Mới</button>
       <button class="btn" id="btnOpenProject" title="Mở dự án đã lưu">📂 Mở dự án</button>
@@ -59,11 +59,11 @@
               <div class="field">
                 <label>Mô hình Whisper</label>
                 <select id="asrModel">
-                  <option value="tiny">Tiny (Siêu nhanh)</option>
-                  <option value="base">Base (Nhanh)</option>
-                  <option value="small" selected>Small (Cân bằng)</option>
-                  <option value="medium">Medium (Chuẩn cao)</option>
-                  <option value="large-v3">Large-v3 (Tốt nhất)</option>
+                  <option value="tiny">Tiny (Siêu nhanh · 75MB)</option>
+                  <option value="base" selected>Base (Nhanh · Khuyên dùng)</option>
+                  <option value="small">Small (Cân bằng · Chậm hơn 2.5x)</option>
+                  <option value="medium">Medium (Nặng · Cần GPU)</option>
+                  <option value="large-v3">Large-v3 (Rất nặng · Cần GPU)</option>
                 </select>
               </div>
               <div class="field">
@@ -78,9 +78,17 @@
                 </select>
               </div>
             </div>
+            <div class="field">
+              <label>Tốc độ tách lời thoại</label>
+              <select id="asrBeam">
+                <option value="1" selected>Nhanh gấp 3x (Khuyên dùng cho CPU)</option>
+                <option value="2">Cân bằng (Chính xác hơn nhẹ)</option>
+                <option value="5">Chậm - Chính xác tối đa</option>
+              </select>
+            </div>
             <label class="check-row">
               <input type="checkbox" id="asrVad" checked />
-              Lọc khoảng lặng VAD (cắt câu chuẩn hơn)
+              Lọc khoảng lặng VAD (bỏ đoạn nhạc, tách nhanh hơn)
             </label>
             <button class="btn btn-blue btn-block" id="btnRunAsr">🎙 Tách lời thoại từ Video</button>
           </div>

@@ -55,7 +55,7 @@ def get_workspace_root() -> str:
 WEB_DIR = get_resource_path(os.path.join("app", "web"))
 WORKSPACE_ROOT = get_workspace_root()
 
-app = FastAPI(title="Dịch và Lồng tiếng Video", version="2.0.0")
+app = FastAPI(title="Dịch và Lồng tiếng Video", version="2.1.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -74,7 +74,8 @@ def default_project() -> Dict[str, Any]:
         "video_segments": [],
         "subtitles": [],
         "settings": {
-            "asr_model": "small",
+            "asr_model": "base",
+            "asr_beam": 1,
             "asr_lang": "auto",
             "asr_vad": True,
             "target_lang": "vi",
@@ -174,9 +175,18 @@ def update_job(jid: str, progress: int, message: str):
 def finish_job(jid: str, result: Any = None, error: str = ""):
     if jid in JOBS:
         if error:
+            clean_err = str(error)
+            if ("11001" in clean_err or "getaddrinfo failed" in clean_err.lower()) and "Cách khắc phục" not in clean_err:
+                clean_err = (
+                    "Không kết nối được mạng / Lỗi phân giải DNS (Mã 11001).\n\n"
+                    "Cách khắc phục nhanh:\n"
+                    "1. Kiểm tra kết nối Internet (Wi-Fi / dây mạng) trên máy tính.\n"
+                    "2. Đổi DNS Windows sang 8.8.8.8 hoặc 1.1.1.1, hoặc tạm tắt VPN / Proxy.\n"
+                    f"(Chi tiết kỹ thuật: {clean_err})"
+                )
             JOBS[jid]["status"] = "error"
-            JOBS[jid]["error"] = error
-            JOBS[jid]["message"] = f"Lỗi: {error}"
+            JOBS[jid]["error"] = clean_err
+            JOBS[jid]["message"] = f"Lỗi: {clean_err}"
         else:
             JOBS[jid]["status"] = "done"
             JOBS[jid]["progress"] = 100
@@ -236,6 +246,11 @@ def serve_index():
 
 if os.path.isdir(WEB_DIR):
     app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+
+@app.get("/api/health")
+def api_health():
+    return {"ok": True, "version": "2.1.0"}
 
 
 @app.get("/api/state")
@@ -475,9 +490,10 @@ def api_project_sync(payload: Dict[str, Any]):
 
 
 class AsrRunReq(BaseModel):
-    model_size: str = "small"
+    model_size: str = "base"
     language: str = "auto"
     vad_filter: bool = True
+    beam_size: int = 1
 
 
 @app.post("/api/asr/run")
@@ -498,6 +514,7 @@ def api_asr_run(req: AsrRunReq):
                 model_size=req.model_size,
                 language=req.language,
                 vad_filter=req.vad_filter,
+                beam_size=req.beam_size,
                 progress_cb=lambda p, m: update_job(jid, p, m),
             )
             with STATE_LOCK:
@@ -768,9 +785,10 @@ def api_run_3_steps():
                 extract_audio_for_asr(v["path"], wav_path)
                 subs = transcribe_audio_whisper(
                     wav_path,
-                    model_size=cfg.get("asr_model", "small"),
+                    model_size=cfg.get("asr_model", "base"),
                     language=cfg.get("asr_lang", "auto"),
                     vad_filter=bool(cfg.get("asr_vad", True)),
+                    beam_size=int(cfg.get("asr_beam", 1)),
                     progress_cb=lambda p, m: update_job(jid, int(p * 0.35), f"[Bước 1/3] {m}"),
                 )
                 with STATE_LOCK:

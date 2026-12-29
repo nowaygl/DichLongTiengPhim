@@ -268,7 +268,8 @@ function applyProjectToControls() {
   const p = state.project;
   if (!p) return;
   const s = p.settings || {};
-  $("asrModel").value = s.asr_model || "small";
+  $("asrModel").value = s.asr_model || "base";
+  if ($("asrBeam")) $("asrBeam").value = String(s.asr_beam || 1);
   $("asrLang").value = s.asr_lang || "auto";
   $("asrVad").checked = s.asr_vad !== false;
   $("targetLang").value = s.target_lang || "vi";
@@ -1697,6 +1698,7 @@ function bindEvents() {
     });
   };
   bindSetting("asrModel", "asr_model");
+  bindSetting("asrBeam", "asr_beam", (v) => Number(v || 1));
   bindSetting("asrLang", "asr_lang");
   bindSetting("asrVad", "asr_vad");
   bindSetting("targetLang", "target_lang");
@@ -1730,6 +1732,7 @@ function bindEvents() {
         model_size: $("asrModel").value,
         language: $("asrLang").value,
         vad_filter: $("asrVad").checked,
+        beam_size: Number(($("asrBeam") && $("asrBeam").value) || 1),
       });
       pollJob(res.job_id);
     } catch (e) { showNotice(e.message); }
