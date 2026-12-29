@@ -1,0 +1,59 @@
+name: Build Dich va Long tieng Video (.EXE & Setup)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies & PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Build DichVaLongTiengVideo.exe
+        run: |
+          pyinstaller --noconfirm --clean DichVaLongTiengVideo.spec
+
+      - name: Package Portable ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "dist/DichVaLongTiengVideo/*" -DestinationPath "DichVaLongTiengVideo-Portable-Windows-x64.zip" -Force
+
+      - name: Build One-Click Installer (DichVaLongTiengVideo_Setup.exe)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          if (-not (Test-Path $iscc)) {
+            $iscc = (Get-Command ISCC.exe -ErrorAction Stop).Source
+          }
+          & $iscc "DichVaLongTiengVideo.iss"
+
+      - name: Upload One-Click Setup EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: DichVaLongTiengVideo-Setup-Windows-x64
+          path: installer_out/DichVaLongTiengVideo_Setup.exe
+          retention-days: 14
+
+      - name: Upload Portable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: DichVaLongTiengVideo-Portable-Windows-x64
+          path: DichVaLongTiengVideo-Portable-Windows-x64.zip
+          retention-days: 14
