@@ -55,7 +55,7 @@ def get_workspace_root() -> str:
 WEB_DIR = get_resource_path(os.path.join("app", "web"))
 WORKSPACE_ROOT = get_workspace_root()
 
-app = FastAPI(title="Dịch và Lồng tiếng Video", version="2.2.0")
+app = FastAPI(title="Dịch và Lồng tiếng Video", version="2.3.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -74,10 +74,11 @@ def default_project() -> Dict[str, Any]:
         "video_segments": [],
         "subtitles": [],
         "settings": {
-            "asr_model": "base",
-            "asr_beam": 1,
+            "asr_model": "small",
+            "asr_beam": 2,
             "asr_lang": "auto",
             "asr_vad": True,
+            "asr_vad_mode": "gentle",
             "target_lang": "vi",
             "translate_provider": "google_free",  # google_free | gemini | openai
             "translate_style": "default",
@@ -283,7 +284,7 @@ if os.path.isdir(WEB_DIR):
 
 @app.get("/api/health")
 def api_health():
-    return {"ok": True, "version": "2.2.0"}
+    return {"ok": True, "version": "2.3.0"}
 
 
 @app.post("/api/heartbeat")
@@ -537,10 +538,11 @@ def api_project_sync(payload: Dict[str, Any]):
 
 
 class AsrRunReq(BaseModel):
-    model_size: str = "base"
+    model_size: str = "small"
     language: str = "auto"
     vad_filter: bool = True
-    beam_size: int = 1
+    vad_mode: str = "gentle"
+    beam_size: int = 2
 
 
 @app.post("/api/asr/run")
@@ -561,6 +563,7 @@ def api_asr_run(req: AsrRunReq):
                 model_size=req.model_size,
                 language=req.language,
                 vad_filter=req.vad_filter,
+                vad_mode=req.vad_mode,
                 beam_size=req.beam_size,
                 progress_cb=lambda p, m: update_job(jid, p, m),
             )
@@ -832,10 +835,11 @@ def api_run_3_steps():
                 extract_audio_for_asr(v["path"], wav_path)
                 subs = transcribe_audio_whisper(
                     wav_path,
-                    model_size=cfg.get("asr_model", "base"),
+                    model_size=cfg.get("asr_model", "small"),
                     language=cfg.get("asr_lang", "auto"),
                     vad_filter=bool(cfg.get("asr_vad", True)),
-                    beam_size=int(cfg.get("asr_beam", 1)),
+                    vad_mode=str(cfg.get("asr_vad_mode", "gentle")),
+                    beam_size=int(cfg.get("asr_beam", 2)),
                     progress_cb=lambda p, m: update_job(jid, int(p * 0.35), f"[Bước 1/3] {m}"),
                 )
                 with STATE_LOCK:

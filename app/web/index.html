@@ -16,7 +16,7 @@
       <div class="brand">
         <img src="/static/logo.png" alt="Logo" class="brand-logo" />
         <span>Dịch và Lồng tiếng Video</span>
-        <span class="version-pill">v2.2</span>
+        <span class="version-pill">v2.3</span>
       </div>
       <button class="btn" id="btnNewProject" title="Tạo dự án mới">📄 Mới</button>
       <button class="btn" id="btnOpenProject" title="Mở dự án đã lưu">📂 Mở dự án</button>
@@ -60,15 +60,15 @@
               <div class="field">
                 <label>Mô hình Whisper</label>
                 <select id="asrModel">
-                  <option value="tiny">Tiny (Siêu nhanh · 75MB)</option>
-                  <option value="base" selected>Base (Nhanh · Khuyên dùng)</option>
-                  <option value="small">Small (Cân bằng · Chậm hơn 2.5x)</option>
-                  <option value="medium">Medium (Nặng · Cần GPU)</option>
-                  <option value="large-v3">Large-v3 (Rất nặng · Cần GPU)</option>
+                  <option value="tiny">Tiny (Siêu nhanh · Dễ sót câu)</option>
+                  <option value="base">Base (Nhanh · Phim nói rõ)</option>
+                  <option value="small" selected>Small (Bắt đủ thoại · Khuyên dùng)</option>
+                  <option value="medium">Medium (Chuẩn cao nhất cho phim)</option>
+                  <option value="large-v3">Large-v3 (Tối đa · Nặng)</option>
                 </select>
               </div>
               <div class="field">
-                <label>Ngôn ngữ gốc</label>
+                <label>Ngôn ngữ gốc (Nên chọn đúng)</label>
                 <select id="asrLang">
                   <option value="auto" selected>Tự động nhận diện</option>
                   <option value="zh">Tiếng Trung (zh)</option>
@@ -80,17 +80,21 @@
               </div>
             </div>
             <div class="field">
-              <label>Tốc độ tách lời thoại</label>
-              <select id="asrBeam">
-                <option value="1" selected>Nhanh gấp 3x (Khuyên dùng cho CPU)</option>
-                <option value="2">Cân bằng (Chính xác hơn nhẹ)</option>
-                <option value="5">Chậm - Chính xác tối đa</option>
+              <label>Chế độ bắt thoại / lọc nhạc (VAD)</label>
+              <select id="asrVadMode">
+                <option value="gentle" selected>Nhạy cao (Bắt trọn câu nhỏ & có nhạc nền)</option>
+                <option value="off">Tắt lọc VAD (Quét 100% video - Không bỏ sót)</option>
+                <option value="strict">Lọc mạnh (Chỉ khi quá nhiều tạp âm)</option>
               </select>
             </div>
-            <label class="check-row">
-              <input type="checkbox" id="asrVad" checked />
-              Lọc khoảng lặng VAD (bỏ đoạn nhạc, tách nhanh hơn)
-            </label>
+            <div class="field">
+              <label>Độ kỹ khi nghe (Beam)</label>
+              <select id="asrBeam">
+                <option value="1">Nhanh (beam=1)</option>
+                <option value="2" selected>Cân bằng · Ít sót câu (Khuyên dùng)</option>
+                <option value="5">Kỹ tối đa (beam=5 · Chậm hơn)</option>
+              </select>
+            </div>
             <button class="btn btn-blue btn-block" id="btnRunAsr">🎙 Tách lời thoại từ Video</button>
           </div>
         </div>

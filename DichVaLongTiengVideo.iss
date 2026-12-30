@@ -1,6 +1,6 @@
 ﻿; Dịch và Lồng tiếng Video v2.0 - Cấu hình Inno Setup 6
 #define MyAppName "Dịch và Lồng tiếng Video"
-#define MyAppVersion "2.2.0"
+#define MyAppVersion "2.3.0"
 #define MyAppPublisher "Dịch và Lồng tiếng Video"
 #define MyAppExeName "DichVaLongTiengVideo.exe"
 

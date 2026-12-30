@@ -103,9 +103,34 @@ def probe_video_info(video_path: str) -> Dict:
     }
 
 
-def extract_audio_for_asr(video_path: str, out_wav: str) -> str:
+def extract_audio_for_asr(video_path: str, out_wav: str, enhance_speech: bool = True) -> str:
+    """
+    Trích xuất âm thanh 16kHz mono tối ưu cho AI Whisper:
+    - Lọc bỏ tiếng ù trầm dưới 90Hz & rít trên 7800Hz.
+    - Nâng nhẹ âm lượng giọng thoại nhỏ bị chìm trong nhạc nền (dynaudnorm) giúp Whisper không bỏ sót câu.
+    - Tự dự phòng sang trích xuất thô nếu nguồn âm thanh có định dạng đặc biệt.
+    """
     ffmpeg = get_ffmpeg_exe()
     os.makedirs(os.path.dirname(out_wav), exist_ok=True)
+
+    if enhance_speech:
+        speech_af = "highpass=f=90,lowpass=f=7800,dynaudnorm=f=200:g=15:p=0.9:m=6:s=5"
+        cmd_enh = [
+            ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+            "-i", video_path,
+            "-vn", "-af", speech_af,
+            "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le",
+            out_wav,
+        ]
+        res_enh = subprocess.run(
+            cmd_enh,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            creationflags=_creation_flags(),
+        )
+        if res_enh.returncode == 0 and os.path.isfile(out_wav) and os.path.getsize(out_wav) > 1000:
+            return out_wav
+
     cmd = [
         ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
         "-i", video_path,
